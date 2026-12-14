@@ -140,16 +140,134 @@ final class CoreTests: XCTestCase {
         let visible = CGRect(x: -1200, y: 0, width: 1200, height: 900)
         let small = CGRect(x: -900, y: 300, width: 120, height: 80)
         let initialSmall = PinnedImageGeometry.initialFrame(for: small, in: visible)
-        XCTAssertGreaterThanOrEqual(initialSmall.width, PinnedImageGeometry.minimumWindowSize.width)
-        XCTAssertEqual(initialSmall.midX, small.midX, accuracy: 1)
+        XCTAssertEqual(initialSmall, small)
         let large = CGRect(x: -900, y: 300, width: 2400, height: 1600)
         let initialLarge = PinnedImageGeometry.initialFrame(for: large, in: visible)
-        XCTAssertLessThanOrEqual(initialLarge.width, visible.width * 0.78)
-        XCTAssertEqual(PinnedImageGeometry.fitScale(image: CGSize(width: 1200, height: 800),
-                                                     viewport: CGSize(width: 500, height: 300)), 0.375)
-        XCTAssertEqual(PinnedImageGeometry.imageFrame(image: CGSize(width: 1000, height: 500),
-            viewport: CGSize(width: 300, height: 200), scale: 1,
-            pan: CGPoint(x: 1000, y: 0)).minX, 0)
+        XCTAssertLessThanOrEqual(initialLarge.width, visible.width)
+        XCTAssertLessThanOrEqual(initialLarge.height, visible.height)
+        XCTAssertEqual(initialLarge.width / large.width, initialLarge.height / large.height, accuracy: 0.0001)
+        XCTAssertEqual(initialLarge.minX, visible.minX)
+        XCTAssertEqual(initialLarge.maxY, visible.maxY)
+
+        let image = CGSize(width: 1200, height: 800)
+        XCTAssertEqual(PinnedImageGeometry.scale(20, image: image, visible: visible), 1)
+        XCTAssertEqual(PinnedImageGeometry.scale(20, image: CGSize(width: 10, height: 10), visible: visible), 16)
+        XCTAssertEqual(PinnedImageGeometry.scale(1, image: CGSize(width: 48_000, height: 16_000),
+                                                visible: visible), 0.025)
+        XCTAssertEqual(PinnedImageGeometry.scale(0, image: image, visible: visible), PinnedImageGeometry.minimumScale)
+        XCTAssertEqual(PinnedImageGeometry.scale(0.5, image: image, visible: visible), 0.5)
+
+        let left = CGRect(x: -1200, y: 0, width: 1200, height: 900)
+        let right = CGRect(x: 0, y: 0, width: 1000, height: 800)
+        XCTAssertEqual(PinnedImageGeometry.visibleFrame(for: CGRect(x: -100, y: 100, width: 200, height: 100),
+            screens: [left, right]), left)
+        XCTAssertEqual(PinnedImageGeometry.visibleFrame(for: CGRect(x: 800, y: 200, width: 100, height: 100),
+            screens: [left, right]), right)
+        XCTAssertEqual(PinnedImageGeometry.visibleFrame(for: CGRect(x: 3000, y: 3000, width: 20, height: 20),
+            screens: [left, right]), right)
+        XCTAssertNil(PinnedImageGeometry.visibleFrame(for: .zero, screens: []))
+
+        XCTAssertEqual(PinnedImageGeometry.keepingOnScreen(CGRect(x: -50, y: 850, width: 300, height: 200), in: left),
+                       CGRect(x: -300, y: 700, width: 300, height: 200))
+        let oversized = PinnedImageGeometry.keepingOnScreen(
+            CGRect(x: -1500, y: -20, width: 1400, height: 1000), in: left)
+        XCTAssertEqual(oversized.origin, left.origin)
+        XCTAssertEqual(oversized.width, left.width)
+        XCTAssertEqual(oversized.height / oversized.width, 1000.0 / 1400, accuracy: 0.0001)
+    }
+
+    func testPinnedCloseButtonFrame() {
+        let bounds = CGRect(x: 10, y: 20, width: 200, height: 120)
+        XCTAssertEqual(PinnedImageGeometry.closeFrame(in: bounds), CGRect(x: 18, y: 110, width: 22, height: 22))
+
+        let smallBounds = CGRect(x: 10, y: 20, width: 24, height: 26)
+        XCTAssertEqual(PinnedImageGeometry.closeFrame(in: smallBounds), CGRect(x: 11, y: 22, width: 22, height: 22))
+    }
+
+    func testPinnedResizeHandleDetection() {
+        let bounds = CGRect(x: 10, y: 20, width: 200, height: 120)
+        let expected: [(CGPoint, ResizeHandle)] = [
+            (CGPoint(x: 10, y: 80), .left), (CGPoint(x: 210, y: 80), .right),
+            (CGPoint(x: 110, y: 140), .top), (CGPoint(x: 110, y: 20), .bottom),
+            (CGPoint(x: 10, y: 140), .topLeft), (CGPoint(x: 210, y: 140), .topRight),
+            (CGPoint(x: 10, y: 20), .bottomLeft), (CGPoint(x: 210, y: 20), .bottomRight)
+        ]
+        for (point, handle) in expected {
+            XCTAssertEqual(PinnedImageGeometry.handle(at: point, in: bounds), handle)
+        }
+        XCTAssertNil(PinnedImageGeometry.handle(at: CGPoint(x: 110, y: 80), in: bounds))
+        XCTAssertNil(PinnedImageGeometry.handle(at: CGPoint(x: 0, y: 80), in: bounds))
+    }
+
+    func testPinnedEdgeZoomPreservesOppositeAnchorForAllHandles() {
+        let start = CGRect(x: 100, y: 120, width: 200, height: 100)
+        let visible = CGRect(x: 0, y: 0, width: 500, height: 500)
+        let cases: [(ResizeHandle, CGPoint, CGPoint)] = [
+            (.left, CGPoint(x: -20, y: 0), CGPoint(x: 1, y: 0.5)),
+            (.right, CGPoint(x: 20, y: 0), CGPoint(x: 0, y: 0.5)),
+            (.top, CGPoint(x: 0, y: 10), CGPoint(x: 0.5, y: 0)),
+            (.bottom, CGPoint(x: 0, y: -10), CGPoint(x: 0.5, y: 1)),
+            (.topLeft, CGPoint(x: -20, y: 10), CGPoint(x: 1, y: 0)),
+            (.topRight, CGPoint(x: 20, y: 10), CGPoint(x: 0, y: 0)),
+            (.bottomLeft, CGPoint(x: -20, y: -10), CGPoint(x: 1, y: 1)),
+            (.bottomRight, CGPoint(x: 20, y: -10), CGPoint(x: 0, y: 1))
+        ]
+        for (handle, outward, fraction) in cases {
+            let anchor = CGPoint(x: start.minX + fraction.x * start.width, y: start.minY + fraction.y * start.height)
+            XCTAssertEqual(PinnedImageGeometry.oppositeAnchor(for: handle, in: start), anchor)
+            for direction: CGFloat in [1, -1] {
+                let delta = CGPoint(x: direction * outward.x, y: direction * outward.y)
+                let factor = PinnedImageGeometry.edgeZoom(handle: handle, start: start, delta: delta)
+                XCTAssertEqual(factor, 1 + 0.1 * direction, accuracy: 0.0001, "\(handle)")
+                let size = CGSize(width: start.width * factor, height: start.height * factor)
+                let resized = PinnedImageGeometry.zoomedFrame(from: start, size: size, anchor: anchor, in: visible)
+                XCTAssertEqual(resized.minX + fraction.x * resized.width, anchor.x, accuracy: 0.0001)
+                XCTAssertEqual(resized.minY + fraction.y * resized.height, anchor.y, accuracy: 0.0001)
+            }
+        }
+    }
+
+    func testPinnedZoomRotationAndToolbarGeometry() {
+        let visible = CGRect(x: 0, y: 0, width: 1000, height: 800)
+        let start = CGRect(x: 100, y: 100, width: 200, height: 100)
+        let anchor = CGPoint(x: 150, y: 125)
+        let zoomed = PinnedImageGeometry.zoomedFrame(from: start, size: CGSize(width: 400, height: 200), anchor: anchor, in: visible)
+        XCTAssertEqual(CGPoint(x: zoomed.minX + zoomed.width * 0.25, y: zoomed.minY + zoomed.height * 0.25), anchor)
+        for edgeAnchor in [CGPoint(x: 0, y: 400), CGPoint(x: 1000, y: 400),
+                           CGPoint(x: 500, y: 0), CGPoint(x: 500, y: 800)] {
+            let bounded = PinnedImageGeometry.zoomedFrame(from: start, size: CGSize(width: 1600, height: 1200),
+                                                          anchor: edgeAnchor, in: visible)
+            XCTAssertTrue(visible.contains(bounded))
+        }
+        XCTAssertEqual(PinnedImageGeometry.rotatedSize(CGSize(width: 200, height: 100), quarterTurns: 1), CGSize(width: 100, height: 200))
+        XCTAssertEqual(PinnedImageGeometry.rotatedSize(CGSize(width: 200, height: 100), quarterTurns: 2), CGSize(width: 200, height: 100))
+        XCTAssertEqual(PinnedImageGeometry.rotatedSize(CGSize(width: 200, height: 100), quarterTurns: -1), CGSize(width: 100, height: 200))
+        XCTAssertEqual(PinnedImageGeometry.rotatedSize(CGSize(width: 200, height: 100), quarterTurns: 5), CGSize(width: 100, height: 200))
+        XCTAssertEqual(PinnedImageGeometry.centeredFrame(size: CGSize(width: 200, height: 100), at: CGPoint(x: 200, y: 200), in: visible).midX, 200)
+        XCTAssertEqual(PinnedImageGeometry.centeredFrame(size: CGSize(width: 200, height: 100), at: CGPoint(x: 200, y: 200), in: visible).midY, 200)
+        let fittedCenter = PinnedImageGeometry.centeredFrame(size: CGSize(width: 1600, height: 1200),
+                                                              at: CGPoint(x: 500, y: 400), in: visible)
+        XCTAssertTrue(visible.contains(fittedCenter))
+        XCTAssertEqual(fittedCenter.midX, 500)
+        XCTAssertEqual(fittedCenter.midY, 400)
+
+        XCTAssertEqual(PinnedImageGeometry.toolbarTier(for: CGSize(width: 500, height: 87)), .none)
+        XCTAssertEqual(PinnedImageGeometry.toolbarTier(for: CGSize(width: 83, height: 100)), .none)
+        XCTAssertEqual(PinnedImageGeometry.toolbarTier(for: CGSize(width: 84, height: 88)), .minimal)
+        XCTAssertEqual(PinnedImageGeometry.toolbarTier(for: CGSize(width: 175, height: 88)), .compact)
+        XCTAssertEqual(PinnedImageGeometry.toolbarTier(for: CGSize(width: 290, height: 88)), .full)
+        for (width, boundsWidth) in [(64.0, 84.0), (144.0, 175.0), (258.0, 290.0)] {
+            let bounds = CGRect(x: 20, y: 30, width: boundsWidth, height: 100)
+            let toolbar = PinnedImageGeometry.toolbarFrame(in: bounds)
+            XCTAssertEqual(toolbar.width, width)
+            XCTAssertEqual(toolbar.height, 32)
+            XCTAssertEqual(toolbar.midX, bounds.midX)
+            XCTAssertEqual(toolbar.minY - bounds.minY, 9)
+            XCTAssertTrue(bounds.contains(toolbar))
+        }
+        XCTAssertEqual(PinnedImageGeometry.toolbarFrame(in: CGRect(x: 0, y: 0, width: 80, height: 87)), .zero)
+        XCTAssertEqual(PinnedImageGeometry.closeFrame(in: CGRect(x: 10, y: 20, width: 100, height: 80)).size, CGSize(width: 22, height: 22))
+        XCTAssertEqual(PinnedImageGeometry.closeFrame(in: CGRect(x: 0, y: 0, width: 8, height: 6)).size, CGSize(width: 6, height: 6))
     }
 
     func testPinnedQuarterTurnRotatesPixelsClockwise() throws {

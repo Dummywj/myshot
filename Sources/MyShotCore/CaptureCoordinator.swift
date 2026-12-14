@@ -148,7 +148,7 @@ final class CaptureCoordinator {
 
     private func finish(_ action: SelectionCommand, edits: SelectionEdits, snapshot: DisplaySnapshot,
                         renderer: AnnotationRenderer) {
-        closeSelection(restoringPreviousApplication: action == .copy)
+        closeSelection(restoringPreviousApplication: action == .copy || action == .pin)
         do {
             let output = try ExportService.render(edits, from: snapshot, renderer: renderer)
             switch action {
@@ -165,8 +165,7 @@ final class CaptureCoordinator {
                 let pin = PinnedImagePanel(output: output)
                 pin.onClose = { [weak self] in self?.pins[id] = nil }
                 pins[id] = pin
-                NSApp.activate(ignoringOtherApps: true)
-                pin.makeKeyAndOrderFront(nil)
+                pin.orderFrontRegardless()
             case .undo, .redo, .cancel:
                 break
             }
