@@ -51,6 +51,7 @@ final class ScrollFrameOverlayWindow: NSWindow {
     init(region: CGRect) {
         let frame = ScrollCaptureGeometry.borderWindowFrame(for: region)
         super.init(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
+        isReleasedWhenClosed = false
         isOpaque = false; backgroundColor = .clear; ignoresMouseEvents = true
         animationBehavior = .none; hasShadow = false; level = .screenSaver
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
@@ -83,6 +84,7 @@ final class ScrollControlBarWindow: NSPanel {
     init(region: CGRect, screenFrame: CGRect) {
         super.init(contentRect: ScrollCaptureGeometry.controlBarFrame(for: region, barSize: barSize, in: screenFrame),
                    styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        isReleasedWhenClosed = false
         animationBehavior = .none; level = .screenSaver; becomesKeyOnlyIfNeeded = true
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         hidesOnDeactivate = false; hasShadow = true; isOpaque = false; backgroundColor = .clear
@@ -125,6 +127,7 @@ final class ScrollControlBarWindow: NSPanel {
 final class ScrollPreviewWindow: NSPanel {
     init(frame: CGRect) {
         super.init(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        isReleasedWhenClosed = false
         animationBehavior = .none; level = .screenSaver; hasShadow = true; ignoresMouseEvents = true
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         isOpaque = false; backgroundColor = .clear

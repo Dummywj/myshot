@@ -135,7 +135,23 @@ final class ScrollCaptureSession {
         previewWindow?.update(result.3)
     }
 
-    private func closeWindows() { frameWindow?.close(); controlWindow?.close(); previewWindow?.close(); frameWindow = nil; controlWindow = nil; previewWindow = nil }
+    private func closeWindows() {
+        controlWindow?.onRestart = nil
+        controlWindow?.onCancel = nil
+        controlWindow?.onComplete = nil
+
+        frameWindow?.orderOut(nil)
+        frameWindow?.close()
+        frameWindow = nil
+
+        controlWindow?.orderOut(nil)
+        controlWindow?.close()
+        controlWindow = nil
+
+        previewWindow?.orderOut(nil)
+        previewWindow?.close()
+        previewWindow = nil
+    }
 
     private static func capture(filter: SCContentFilter, sourceRect: CGRect, pixels: CGRect) async throws -> CGImage {
         #if compiler(>=6.2)

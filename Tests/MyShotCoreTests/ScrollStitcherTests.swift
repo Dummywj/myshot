@@ -3,6 +3,29 @@ import AppKit
 @testable import MyShotCore
 
 final class ScrollStitcherTests: XCTestCase {
+    @MainActor
+    func testScrollCaptureWindowsDisableReleaseWhenClosed() async {
+        _ = NSApplication.shared
+
+        autoreleasepool {
+            let region = CGRect(x: 100, y: 100, width: 300, height: 200)
+            let screen = CGRect(x: 0, y: 0, width: 800, height: 600)
+            let previewFrame = CGRect(x: 410, y: 100, width: 160, height: 200)
+            var windows: [NSWindow] = [
+                ScrollFrameOverlayWindow(region: region),
+                ScrollControlBarWindow(region: region, screenFrame: screen),
+                ScrollPreviewWindow(frame: previewFrame)
+            ]
+
+            for window in windows {
+                XCTAssertFalse(window.isReleasedWhenClosed, "\(type(of: window)) must disable release on close")
+                window.orderOut(nil)
+                window.close()
+            }
+            windows.removeAll()
+        }
+    }
+
     func testScrollCaptureGeometry() throws {
         let region = CGRect(x: 100, y: 100, width: 300, height: 200)
         let border = ScrollCaptureGeometry.borderWindowFrame(for: region)
