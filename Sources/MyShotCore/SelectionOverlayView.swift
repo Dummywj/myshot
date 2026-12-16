@@ -6,6 +6,7 @@ final class SelectionOverlayView: NSView {
     var onStart: (() -> Void)?
     var onCancel: (() -> Void)?
     var onExport: ((SelectionCommand, SelectionEdits, AnnotationRenderer) -> Void)?
+    var onScrollCapture: ((SelectionEdits) -> Void)?
 
     private enum Drag {
         case pending(CGPoint, WindowTarget?)
@@ -364,10 +365,14 @@ final class SelectionOverlayView: NSView {
         if command == .cancel { onCancel?(); return }
         guard drag == nil, !selection.isEmpty else { return }
         finishText(commit: true)
+        if command == .scrollCapture {
+            onScrollCapture?(SelectionEdits(region: selection, annotations: [], radius: radius, shadow: includesShadow))
+            return
+        }
         switch command {
         case .undo: history.undo()
         case .redo: history.redo()
-        case .pin, .save, .copy:
+        case .pin, .scrollCapture, .save, .copy:
             let edits = SelectionEdits(region: selection, annotations: history.annotations, radius: radius, shadow: includesShadow)
             onExport?(command, edits, renderer)
             return

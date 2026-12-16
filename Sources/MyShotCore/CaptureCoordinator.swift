@@ -7,10 +7,11 @@ final class CaptureCoordinator {
     private var overlays: [SelectionOverlayWindow] = []
     private var pins: [UUID: PinnedImagePanel] = [:]
     private var exporting = false
+    private var scrollSession: ScrollCaptureSession?
     private var previousApplication: NSRunningApplication?
 
     func begin() {
-        guard captureTask == nil, overlays.isEmpty, !exporting else { return }
+        guard captureTask == nil, overlays.isEmpty, !exporting, scrollSession == nil else { return }
 
         let ownPID = ProcessInfo.processInfo.processIdentifier
         let frontmost = NSWorkspace.shared.frontmostApplication
@@ -40,6 +41,8 @@ final class CaptureCoordinator {
     }
 
     func displaysChanged() {
+        scrollSession?.cancel()
+        scrollSession = nil
         captureTask?.cancel()
         closeSelection(restoringPreviousApplication: true)
         for pin in pins.values { pin.keepOnScreen() }
@@ -95,7 +98,7 @@ final class CaptureCoordinator {
             }
             if let image {
                 let targets = WindowTarget.onDisplay(displayBounds, from: windows, excluding: ownPID)
-                snapshots.append(DisplaySnapshot(screenFrame: frame, image: image, windowTargets: targets))
+                snapshots.append(DisplaySnapshot(screenFrame: frame, image: image, windowTargets: targets, displayID: displayID))
             }
         }
         guard !snapshots.isEmpty else { throw CaptureError.noDisplay }
@@ -114,6 +117,9 @@ final class CaptureCoordinator {
             overlay.selectionView.onExport = { [weak self] action, edits, renderer in
                 self?.finish(action, edits: edits, snapshot: snapshot, renderer: renderer)
             }
+            overlay.selectionView.onScrollCapture = { [weak self] edits in
+                self?.startScrollCapture(edits: edits, snapshot: snapshot)
+            }
             overlays.append(overlay)
         }
         overlays.forEach { $0.present() }
@@ -131,6 +137,18 @@ final class CaptureCoordinator {
             active?.makeFirstResponder(active?.selectionView)
             active?.selectionView.synchronizePointer(at: pointer)
         }
+    }
+
+    private func startScrollCapture(edits: SelectionEdits, snapshot: DisplaySnapshot) {
+        closeSelection(restoringPreviousApplication: true)
+        let session = ScrollCaptureSession(snapshot: snapshot, edits: edits, onFinish: { [weak self] in
+            self?.scrollSession = nil
+        }, onError: { [weak self] error in
+            self?.scrollSession = nil
+            self?.showError("无法拼接长截图", error: error)
+        })
+        scrollSession = session
+        session.start()
     }
 
     private func closeSelection(restoringPreviousApplication: Bool) {
@@ -166,7 +184,7 @@ final class CaptureCoordinator {
                 pin.onClose = { [weak self] in self?.pins[id] = nil }
                 pins[id] = pin
                 pin.orderFrontRegardless()
-            case .undo, .redo, .cancel:
+            case .undo, .redo, .cancel, .scrollCapture:
                 break
             }
         } catch {

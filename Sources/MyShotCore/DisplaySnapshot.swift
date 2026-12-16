@@ -1,11 +1,14 @@
 import CoreGraphics
 
 struct DisplaySnapshot {
+    let displayID: CGDirectDisplayID
     let screenFrame: CGRect
     let image: CGImage
     let windowTargets: [WindowTarget]
 
-    init(screenFrame: CGRect, image: CGImage, windowTargets: [WindowTarget] = []) {
+    init(screenFrame: CGRect, image: CGImage, windowTargets: [WindowTarget] = [],
+         displayID: CGDirectDisplayID = CGMainDisplayID()) {
+        self.displayID = displayID
         self.screenFrame = screenFrame
         self.image = image
         self.windowTargets = windowTargets

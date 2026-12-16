@@ -1,11 +1,12 @@
 import AppKit
 
 enum SelectionCommand: CaseIterable {
-    case pin, undo, redo, save, cancel, copy
+    case pin, scrollCapture, undo, redo, save, cancel, copy
 
     var title: String {
         switch self {
         case .pin: return "钉到桌面"
+        case .scrollCapture: return "长截图（滚动拼接）"
         case .undo: return "撤销（⌘Z）"
         case .redo: return "重做（⇧⌘Z）"
         case .save: return "保存 PNG（⌘S）"
@@ -17,6 +18,7 @@ enum SelectionCommand: CaseIterable {
     var symbol: String {
         switch self {
         case .pin: return "pin"
+        case .scrollCapture: return "arrow.up.and.down.text.horizontal"
         case .undo: return "arrow.uturn.backward"
         case .redo: return "arrow.uturn.forward"
         case .save: return "arrow.down.to.line"

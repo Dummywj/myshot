@@ -45,3 +45,5 @@ myshot 是一款原生 macOS 菜单栏截图工具，基于 SwiftPM、AppKit 与
 ## 设计参考
 
 - [QQ 截图交互参考与 myshot 实现思路](docs/qq-screenshot-inspired-design.md)
+
+长截图可从选区 HUD 的长截图入口启动。启动后回到原应用手动滚动页面，myshot 会逐帧识别重叠并拼接，完成后将带有原选区圆角与阴影设置的 PNG 复制到剪贴板。按 Esc 或点取消可退出，重来会清空拼接结果。

@@ -17,6 +17,41 @@ struct ExportedImage {
 }
 
 enum ExportService {
+    static func finalize(image: CGImage, scaleX: CGFloat, scaleY: CGFloat,
+                         radius: CGFloat, shadow: Bool) throws -> CGImage {
+        let px = shadow ? Int(ceil(24 * scaleX)) : 0
+        let py = shadow ? Int(ceil(24 * scaleY)) : 0
+        let width = image.width + px * 2
+        let height = image.height + py * 2
+        guard let context = AnnotationRenderer.bitmap(width: width, height: height, colorSpace: image.colorSpace) else {
+            throw CaptureError.crop
+        }
+        let rect = CGRect(x: 0, y: 0, width: CGFloat(image.width) / scaleX, height: CGFloat(image.height) / scaleY)
+        let path = SelectionGeometry.roundedPath(rect, radius: radius)
+        let transform = CGAffineTransform(a: scaleX, b: 0, c: 0, d: scaleY, tx: CGFloat(px), ty: CGFloat(py))
+        if shadow {
+            let silhouette = CGMutablePath()
+            silhouette.addPath(path, transform: transform)
+            context.saveGState()
+            context.addRect(CGRect(x: 0, y: 0, width: width, height: height))
+            context.addPath(silhouette)
+            context.clip(using: .evenOdd)
+            context.setShadow(offset: CGSize(width: 0, height: -4 * scaleY), blur: 11 * max(scaleX, scaleY), color: CGColor(gray: 0, alpha: 0.36))
+            context.addPath(silhouette)
+            context.setFillColor(CGColor(gray: 0, alpha: 1))
+            context.fillPath()
+            context.restoreGState()
+        }
+        context.translateBy(x: CGFloat(px), y: CGFloat(height - py))
+        context.scaleBy(x: scaleX, y: -scaleY)
+        context.addPath(path)
+        context.clip()
+        context.interpolationQuality = .none
+        AnnotationRenderer.drawImage(image, in: rect, context: context)
+        guard let result = context.makeImage() else { throw CaptureError.crop }
+        return result
+    }
+
     static func rotated(_ image: CGImage, clockwiseQuarterTurns: Int) throws -> CGImage {
         let turns = ((clockwiseQuarterTurns % 4) + 4) % 4
         guard turns != 0 else { return image }
